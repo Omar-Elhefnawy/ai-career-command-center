@@ -10,7 +10,14 @@ A personal career and academic assistant for an undergraduate engineering studen
 
 ---
 
-## Quick start (Docker, recommended)
+## Quick start without Docker (Windows, macOS, Linux; only Node.js 20+)
+
+- **Windows:** double-click **`start-windows.bat`**.
+- **Anywhere else:** run `npm install && npm run local`.
+
+On the first run it installs dependencies and creates `.env` with fresh secrets. It starts a **private PostgreSQL** from npm (`embedded-postgres`, data in `.local-pg/`), migrates and seeds the database, builds the app, and runs **the web app on http://localhost:3000 plus the background worker**. Press Ctrl+C to stop everything; your data is kept. Add `ANTHROPIC_API_KEY` to `.env` to enable the AI features. Use `npm run local -- --rebuild` after pulling updates.
+
+## Quick start (Docker)
 
 ```bash
 cp .env.example .env          # set AUTH_SECRET (openssl rand -base64 48); optionally ANTHROPIC_API_KEY, SMTP_*

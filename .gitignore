@@ -44,3 +44,6 @@ next-env.d.ts
 # local data
 /backups
 /tests/e2e/__pycache__
+
+# local no-docker database
+/.local-pg

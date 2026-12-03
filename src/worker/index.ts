@@ -11,6 +11,7 @@ import { pool } from "@/db";
 const WORKER_ID = `${os.hostname()}:${process.pid}`;
 const TICK_MS = Number(process.env.WORKER_TICK_MS ?? 60_000);
 let stopping = false;
+let wake: (() => void) | null = null;
 
 async function tick() {
   try {
@@ -35,10 +36,11 @@ async function main() {
     const started = Date.now();
     await tick();
     const wait = Math.max(1_000, TICK_MS - (Date.now() - started));
-    await new Promise((r) => setTimeout(r, wait));
+    await new Promise<void>((r) => { const t = setTimeout(r, wait); wake = () => { clearTimeout(t); r(); }; });
+    wake = null;
   }
   await pool.end();
 }
 
-for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { stopping = true; console.log(`Worker stopping (${sig})…`); });
+for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { stopping = true; console.log(`Worker stopping (${sig})…`); wake?.(); });
 main().catch((e) => { console.error(e); process.exit(1); });

@@ -6,3 +6,4 @@ node_modules
 backups
 tests/e2e/__pycache__
 .git
+.local-pg

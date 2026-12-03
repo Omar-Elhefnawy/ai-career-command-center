@@ -1,0 +1,57 @@
+# docker compose up -d   →   web on :3000, background worker, Postgres, nightly backups
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: career
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-career}
+      POSTGRES_DB: career
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U career"]
+      interval: 5s
+      retries: 10
+
+  migrate:
+    build: .
+    command: sh -c "npm run db:migrate && npm run db:seed"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://career:${POSTGRES_PASSWORD:-career}@db:5432/career
+    depends_on: { db: { condition: service_healthy } }
+    restart: "no"
+
+  web:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://career:${POSTGRES_PASSWORD:-career}@db:5432/career
+    ports: ["3000:3000"]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"]
+      interval: 30s
+
+  worker:
+    build: .
+    restart: unless-stopped
+    command: npm run worker
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://career:${POSTGRES_PASSWORD:-career}@db:5432/career
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-career}
+    volumes: ["./backups:/backups"]
+    depends_on: { db: { condition: service_healthy } }
+    # nightly compressed dump, keep 14 days
+    entrypoint: ["sh", "-c", "while true; do pg_dump -h db -U career career | gzip > /backups/career-$$(date +%F).sql.gz; find /backups -name '*.sql.gz' -mtime +14 -delete; sleep 86400; done"]
+
+volumes:
+  pgdata:

@@ -92,6 +92,24 @@ async function main() {
     spawn(process.execPath, ["--import", "tsx", "src/worker/index.ts"], { cwd: ROOT, stdio: "inherit", env: process.env }),
   ];
 
+  // Open the browser once the app answers its health check.
+  if (!process.env.NO_BROWSER) void (async () => {
+    const url = `http://localhost:${port}`;
+    for (let i = 0; i < 90; i++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      try {
+        const res = await fetch(`${url}/api/health`);
+        if (res.ok) {
+          log(`Ready → ${url}`);
+          const opener = isWin ? spawn("cmd", ["/c", "start", "", url], { detached: true, stdio: "ignore" }) : spawn(process.platform === "darwin" ? "open" : "xdg-open", [url], { detached: true, stdio: "ignore" });
+          opener.on("error", () => {});
+          opener.unref();
+          return;
+        }
+      } catch { /* not up yet */ }
+    }
+  })();
+
   let stopping = false;
   const stop = async () => {
     if (stopping) return;
